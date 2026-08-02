@@ -2,8 +2,10 @@
 # APIキー・環境変数 (絶対にコミットしないこと)
 gateway/.env
 .env
-*.env
-.env.*
+.env.local
+.env.production
+!.env.example
+!gateway/.env.example
 
 # ── メディアファイル (サイズが大きいため除外) ───────────
 *.webm
