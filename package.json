@@ -1,0 +1,16 @@
+{
+  "name": "avatar-realtime-system",
+  "version": "1.0.0",
+  "description": "3D Avatar Realtime Interactive Conversation System for Exhibitions",
+  "main": "gateway/dist/index.js",
+  "scripts": {
+    "setup": "cd gateway && npm install && cd ../operator-console && npm install",
+    "start:gateway": "cd gateway && npm start",
+    "dev:gateway": "cd gateway && npm run dev",
+    "dev:console": "cd operator-console && npm run dev",
+    "build": "cd gateway && npm run build && cd ../operator-console && npm run build"
+  },
+  "keywords": ["avatar", "vrm", "openai-realtime", "unity", "exhibition"],
+  "author": "",
+  "license": "MIT"
+}

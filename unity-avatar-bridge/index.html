@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Avatar Realtime Exhibition Viewer (Web Test Engine)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050811;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0; left: 0;
+      z-index: 1;
+    }
+    /* UI Overlay */
+    .overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px;
+    }
+    .overlay * { pointer-events: auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(11, 17, 32, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 16px 24px;
+      border-radius: 16px;
+      max-width: 600px;
+    }
+    .status-badge {
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: rgba(6, 182, 212, 0.2);
+      color: #22d3ee;
+      border: 1px solid rgba(6, 182, 212, 0.4);
+    }
+    .media-card {
+      position: absolute;
+      right: 32px;
+      top: 32px;
+      width: 420px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      transition: all 0.4s ease;
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .media-card.hidden {
+      transform: translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .media-card img {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .footer-bar {
+      background: rgba(11, 17, 32, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 16px 24px;
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .mic-btn {
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.2s;
+    }
+    .mic-btn:hover { transform: scale(1.05); }
+    .mic-btn.active {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+      70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .transcript-box {
+      flex: 1;
+      font-size: 14px;
+      color: #e2e8f0;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/",
+        "@pixiv/three-vrm": "https://unpkg.com/@pixiv/three-vrm@3.0.0/lib/three-vrm.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="overlay">
+    <div class="header">
+      <div>
+        <h2 style="font-size: 16px; font-weight: bold;">3D アバター対話デモ</h2>
+        <div style="font-size: 12px; color: #94a3b8;">OpenAI Realtime API + uLipSync Bridge</div>
+      </div>
+      <div id="status-badge" class="status-badge">IDLE</div>
+    </div>
+
+    <!-- Media Card for Product Showcase -->
+    <div id="media-card" class="media-card hidden">
+      <img id="media-img" src="" alt="Product Showcase" />
+      <div id="media-title" style="font-weight: bold; font-size: 15px; color: #38bdf8;">展示商品</div>
+    </div>
+
+    <div class="footer-bar">
+      <button id="mic-btn" class="mic-btn">
+        <span>🎤</span> <span id="mic-label">マイクON（音声対話）</span>
+      </button>
+      <div class="transcript-box" id="subtitles">
+        質問をどうぞ。音声またはメッセージで回答します。
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { VRMLoaderPlugin } from '@pixiv/three-vrm';
+
+    let scene, camera, renderer, currentVrm = null;
+    let ws = null;
+    let audioContext = null;
+    let analyser = null;
+    let isRecording = false;
+    let mediaStream = null;
+    let avatarIsSpeaking = false; // Echo guard: stop mic while avatar speaks
+
+    // Initialize 3D Canvas Scene
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050811);
+
+      camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 20);
+      camera.position.set(0, 1.4, 1.6);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      container.appendChild(renderer.domElement);
+
+      const light = new THREE.DirectionalLight(0xffffff, 1.5);
+      light.position.set(1, 2, 1);
+      scene.add(light);
+
+      const ambientLight = new THREE.AmbientLight(0x38bdf8, 0.6);
+      scene.add(ambientLight);
+
+      // Load Default VRM Avatar Model
+      const loader = new GLTFLoader();
+      loader.register((parser) => new VRMLoaderPlugin(parser));
+      
+      const vrmUrl = 'https://pixiv.github.io/three-vrm/packages/three-vrm/examples/models/VRM1_Constraint_Sample.vrm';
+      loader.load(
+        vrmUrl,
+        (gltf) => {
+          const vrm = gltf.userData.vrm;
+          scene.add(vrm.scene);
+          currentVrm = vrm;
+          vrm.scene.rotation.y = Math.PI;
+          console.log('VRM Avatar Loaded Successfully');
+        },
+        undefined,
+        (err) => console.warn('Sample VRM load fallback:', err)
+      );
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (currentVrm) {
+        currentVrm.update(0.016);
+        updateLipSync();
+      }
+      renderer.render(scene, camera);
+    }
+
+    // Audio Analysis for LipSync (A, I, U, E, O Morph Targets)
+    function updateLipSync() {
+      if (!analyser || !currentVrm || !currentVrm.expressionManager) return;
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(dataArray);
+
+      let sum = 0;
+      for (let i = 0; i < dataArray.length; i++) {
+        sum += dataArray[i];
+      }
+      const average = sum / dataArray.length;
+      const mouthOpen = Math.min(1.0, average / 40);
+
+      // Drive VRM Morph Expression 'aa' (Open Mouth)
+      currentVrm.expressionManager.setValue('aa', mouthOpen);
+    }
+
+    // ── Audio Playback Engine: AudioWorklet + Ring Buffer (gapless) ─────────
+    // Gemini output: PCM16 / 24kHz / Little-endian / Mono
+    const OUTPUT_SAMPLE_RATE = 24000;
+
+    // AudioWorklet processor as inline Blob (gapless ring-buffer streaming)
+    const WORKLET_CODE = `
+class PCMStreamProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    // 30-second ring buffer at 24kHz (supports long Japanese responses)
+    this.buf = new Float32Array(24000 * 30);
+    this.writePos = 0;
+    this.readPos  = 0;
+    this.available = 0;
+    this.port.onmessage = ({ data }) => {
+      if (data.type === 'samples') {
+        const s = data.samples;
+        const len = this.buf.length;
+        // Overflow guard: cap available to buffer size
+        for (let i = 0; i < s.length; i++) {
+          this.buf[this.writePos % len] = s[i];
+          this.writePos++;
+          if (this.available < len) this.available++;
+        }
+      } else if (data.type === 'clear') {
+        this.writePos = 0; this.readPos = 0; this.available = 0;
+      }
+    };
+  }
+  process(inputs, outputs) {
+    const out = outputs[0][0];
+    const len = this.buf.length;
+    for (let i = 0; i < out.length; i++) {
+      if (this.available > 0) {
+        out[i] = this.buf[this.readPos % len];
+        this.readPos++;
+        this.available--;
+      } else {
+        out[i] = 0; // silence when buffer empty
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('pcm-stream', PCMStreamProcessor);
+`;
+
+    let playbackContext  = null;
+    let workletNode      = null;
+    let playbackAnalyser = null;
+    let workletReady     = false;
+    let newTurnPending   = false; // clear ring buffer when next audio chunk arrives
+
+    async function ensurePlaybackReady() {
+      if (workletReady && playbackContext && playbackContext.state !== 'closed') {
+        if (playbackContext.state === 'suspended') await playbackContext.resume();
+        return;
+      }
+      // Create AudioContext + load worklet on first user gesture
+      playbackContext = new AudioContext({ sampleRate: OUTPUT_SAMPLE_RATE });
+      const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+      const url  = URL.createObjectURL(blob);
+      await playbackContext.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+
+      workletNode      = new AudioWorkletNode(playbackContext, 'pcm-stream');
+      playbackAnalyser = playbackContext.createAnalyser();
+      playbackAnalyser.fftSize = 256;
+
+      workletNode.connect(playbackAnalyser);
+      playbackAnalyser.connect(playbackContext.destination);
+
+      // Feed analyser into lip-sync
+      if (!analyser) analyser = playbackAnalyser;
+      workletReady = true;
+    }
+
+    // Decode Base64 PCM16 LE → Float32 and push to worklet ring buffer
+    function enqueueAudio(base64) {
+      if (!workletNode || !workletReady) return;
+
+      // Clear ring buffer only at the START of a new turn (not on every state change)
+      if (newTurnPending) {
+        workletNode.port.postMessage({ type: 'clear' });
+        newTurnPending = false;
+      }
+
+      const binary = atob(base64);
+      const bytes  = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+      const view    = new DataView(bytes.buffer);
+      const samples = new Float32Array(bytes.length >> 1); // /2
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = view.getInt16(i * 2, true) / 32768.0;
+      }
+      workletNode.port.postMessage({ type: 'samples', samples });
+    }
+    // ────────────────────────────────────────────────────────────────────────
+
+    // Connect to Node.js Gateway WebSocket
+    function initWebSocket() {
+      ws = new WebSocket('ws://localhost:8080');
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'STATE_CHANGE') {
+          const newState = data.state;
+          document.getElementById('status-badge').innerText = newState;
+          // Echo guard: mute mic while avatar is speaking or thinking
+          avatarIsSpeaking = (newState === 'SPEAKING' || newState === 'THINKING');
+          // Mark new turn so the NEXT audio chunk clears the ring buffer
+          // (don't clear immediately — current audio must finish playing)
+          if (newState === 'THINKING') {
+            newTurnPending = true;
+          }
+        }
+
+        if (data.type === 'AUDIO_DELTA' && data.audio) {
+          enqueueAudio(data.audio);
+        }
+
+        if (data.type === 'TEXT_DELTA') {
+          document.getElementById('subtitles').innerText = data.text;
+        }
+
+        if (data.type === 'UI_EVENT' && data.event?.type === 'SHOW_MEDIA') {
+          const card = document.getElementById('media-card');
+          const img  = document.getElementById('media-img');
+          if (data.event.mediaUrl) {
+            img.src = data.event.mediaUrl;
+            card.classList.remove('hidden');
+          }
+        }
+      };
+    }
+
+
+    let processor = null;
+
+    // Convert Float32 audio samples to PCM16 Base64 for Gemini Live API
+    // Input format: PCM16 / 16kHz / Little-endian / Mono (Gemini Live API spec)
+    function float32ToPcm16Base64(float32Array) {
+      const buffer = new ArrayBuffer(float32Array.length * 2);
+      const view = new DataView(buffer);
+      for (let i = 0; i < float32Array.length; i++) {
+        let s = Math.max(-1, Math.min(1, float32Array[i]));
+        view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true); // Little endian
+      }
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    // Microphone audio capture & WebSocket Streaming setup
+    document.getElementById('mic-btn').addEventListener('click', async () => {
+      if (!isRecording) {
+        try {
+          // Warning for file:// protocol
+          if (window.location.protocol === 'file:') {
+            console.warn('file:// プロトコルではブラウザのセキュリティ制限によりマイク権限が制限される場合があります。http://localhost:8080/app での閲覧を推奨します。');
+          }
+
+          // Initialize AudioWorklet playback engine (requires user gesture)
+          await ensurePlaybackReady();
+
+          // Gemini Live API requires PCM16 / 16kHz input audio
+          audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+          mediaStream = await navigator.mediaDevices.getUserMedia({ 
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            } 
+          });
+
+          const source = audioContext.createMediaStreamSource(mediaStream);
+          analyser = audioContext.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+
+          // ScriptProcessor for PCM16 Streaming to Gateway
+          processor = audioContext.createScriptProcessor(4096, 1, 1);
+          source.connect(processor);
+          processor.connect(audioContext.destination);
+
+          processor.onaudioprocess = (e) => {
+            // Skip when avatar is speaking (echo guard) or mic is off
+            if (!isRecording || avatarIsSpeaking) return;
+            const inputData = e.inputBuffer.getChannelData(0);
+            
+            // Calculate Audio Volume
+            let sum = 0;
+            for (let i = 0; i < inputData.length; i++) {
+              sum += inputData[i] * inputData[i];
+            }
+            const rms = Math.sqrt(sum / inputData.length);
+
+            // Convert Float32 to PCM16 Base64 and send over WebSocket
+            const pcm16Base64 = float32ToPcm16Base64(inputData);
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({
+                type: 'AUDIO_INPUT',
+                pcm16Base64: pcm16Base64,
+                volume: rms
+              }));
+            }
+          };
+
+          isRecording = true;
+          document.getElementById('mic-btn').classList.add('active');
+          document.getElementById('mic-label').innerText = 'マイク録音中... (タップで停止)';
+          document.getElementById('subtitles').innerText = 'マイク音声を認識中... 話しかけてください。';
+        } catch (e) {
+          console.error('Microphone Error:', e);
+          alert('マイクの初期化に失敗しました。ブラウザのマイク権限、または http://localhost:8080/app 経由で開いているかご確認ください。\nエラー: ' + e.message);
+        }
+      } else {
+        isRecording = false;
+        document.getElementById('mic-btn').classList.remove('active');
+        document.getElementById('mic-label').innerText = 'マイクON（音声対話）';
+        document.getElementById('subtitles').innerText = 'マイクを停止しました。';
+
+        if (processor) {
+          processor.disconnect();
+          processor = null;
+        }
+        if (mediaStream) {
+          mediaStream.getTracks().forEach(track => track.stop());
+          mediaStream = null;
+        }
+        if (audioContext) {
+          audioContext.close();
+          audioContext = null;
+        }
+      }
+    });
+
+    initScene();
+    initWebSocket();
+
+  </script>
+</body>
+</html>

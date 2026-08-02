@@ -1,0 +1,47 @@
+[
+  {
+    "product_id": "PRODUCT-AI-VISION",
+    "name": "VisionAI Inspector Pro",
+    "summary": "製造現場の不良品検知を自動化するオンプレミスAI画像検査ソリューション",
+    "category": "AI/製造ソリューション",
+    "key_features": [
+      "既存のUSB/GigE産業用カメラに接続可能",
+      "わずか10枚の正常画像からノーコードでAI学習完了",
+      "検査レスポンス 15ms以下の超高速判定",
+      "MacBook Air M4 や NVIDIA Jetson 等のエッジデバイスで完全オフライン稼働"
+    ],
+    "target": ["製造業の品質管理部門", "食品・薬品工場", "電子部品メーカー"],
+    "restrictions": ["価格は個別お見積り（月額サブスクリプションまたは一括ライセンス）", "詳細な顧客導入事例はブース担当者が案内"],
+    "media_url": "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=800"
+  },
+  {
+    "product_id": "PRODUCT-EDGE-CAM",
+    "name": "EdgeGuard AI Camera",
+    "summary": "AI推論チップを内蔵した超小型スマートセキュリティ＆人流アナリティクスカメラ",
+    "category": "ハードウェア/IoT",
+    "key_features": [
+      "人物カウント・動線解析・異常行動検知をカメラ単体で実行",
+      "プライバシー保護機能（映像から顔・人物を即座にマスキング処理）",
+      "PoE給電（LANケーブル1本で動作）",
+      "防水・防塵規格 IP67 対応"
+    ],
+    "target": ["展示会・イベント会場", "店舗・商業施設", "スマートオフィス"],
+    "restrictions": ["デモ機はブースにて展示中"],
+    "media_url": "https://images.unsplash.com/photo-1557597774-9d273605dfa9?w=800"
+  },
+  {
+    "product_id": "PRODUCT-KNOWLEDGE-BOT",
+    "name": "Enterprise Knowledge CoPilot",
+    "summary": "社内規定・技術マニュアル・過去商談ログをセキュアに即時回答する対話型AIアシスタント",
+    "category": "SaaS/生成AI",
+    "key_features": [
+      "社内PDF/Excel/Notion/Slack データを自動インデックス化",
+      "ハルシネーションを極限まで防止（回答根拠の参照ページを提示）",
+      "オンプレミスLLM（Llama/Qwen）および OpenAI/Claude に柔軟対応",
+      "アクセス権限に応じた情報マスキング機能"
+    ],
+    "target": ["情報システム部門", "カスタマーサポート", "営業企画・研究開発"],
+    "restrictions": ["無料トライアル期間 14日間あり"],
+    "media_url": "https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=800"
+  }
+]
