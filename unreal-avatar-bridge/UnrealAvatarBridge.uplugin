@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Unreal Avatar Bridge for Gemini Live Gateway",
+	"Description": "Unreal Engine 5 Realtime 3D Avatar Bridge connected to Gemini Live Gateway WebSocket",
+	"Category": "Audio/AI",
+	"CreatedBy": "Avatar Exhibition System Team",
+	"CreatedByURL": "",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "UnrealAvatarBridge",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
